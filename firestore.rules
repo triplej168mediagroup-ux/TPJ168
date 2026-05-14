@@ -37,17 +37,16 @@ service cloud.firestore {
       return hasRequired && validTitle && validGroups && validMatches && validTime;
     }
 
-    match /tournaments/{tournamentId} {
-      // Allow read for everyone to see the public board
+    match /tournaments/{userId} {
+      // Public Read (so anyone can view the board if they have the link/ID)
       allow get: if true;
       allow list: if false;
 
-      // Allow writes for any signed in user for now since we are using a shared 'default' ID.
-      // In a production app, we would use tournaments/$(request.auth.uid).
-      allow create: if isSignedIn() && isValidId(tournamentId) && isValidTournament(incoming());
+      // Personal Write
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidTournament(incoming());
       
       allow update: if isSignedIn() && 
-                    isValidId(tournamentId) && 
+                    request.auth.uid == userId && 
                     isValidTournament(incoming()) && 
                     incoming().updatedAt > existing().get('updatedAt', timestamp.value(0));
       

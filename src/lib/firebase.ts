@@ -46,6 +46,11 @@ export const testConnection = async () => {
   }
 };
 
+export const getTournamentRef = () => {
+  if (!auth.currentUser) return doc(db, 'tournaments', 'default');
+  return doc(db, 'tournaments', auth.currentUser.uid);
+};
+
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',

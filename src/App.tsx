@@ -3,9 +3,9 @@ import { Trophy, Users, LayoutDashboard, Calendar, ClipboardList, Plus, Minus, X
 import { motion, AnimatePresence } from 'motion/react';
 import { Page, Match, TeamStats } from './types';
 import { generateGroupLabel, calculateTime, buildInterleavedSequence } from './utils';
-import { toPng } from 'html-to-image';
+import { toPng, toJpeg } from 'html-to-image';
 import { saveAs } from 'file-saver';
-import { db, handleFirestoreError, OperationType, ensureAuth, signInWithGoogle, auth } from './lib/firebase';
+import { db, handleFirestoreError, OperationType, ensureAuth, signInWithGoogle, auth, getTournamentRef } from './lib/firebase';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 const MatchCard = ({ 
@@ -236,15 +236,14 @@ export default function App() {
       try {
         const user = await ensureAuth();
         
-        // If user is null, it means Anonymous Auth is restricted. 
-        // We'll proceed with local data for now but set a state.
-        if (!user) {
-          setLoadError('AUTH_RESTRICTED');
-          setIsInitialLoading(false);
-          return;
+        // Try personal doc first
+        let tournamentDoc = await getDoc(getTournamentRef());
+        
+        // Fallback to 'default' if personal doesn't exist
+        if (!tournamentDoc.exists()) {
+           tournamentDoc = await getDoc(doc(db, 'tournaments', 'default'));
         }
 
-        const tournamentDoc = await getDoc(doc(db, 'tournaments', 'default'));
         let finalData = null;
 
         if (tournamentDoc.exists()) {
@@ -319,7 +318,7 @@ export default function App() {
           ...localData,
           updatedAt: serverTimestamp(),
         };
-        await setDoc(doc(db, 'tournaments', 'default'), dataToSave);
+        await setDoc(getTournamentRef(), dataToSave);
       } catch (error) {
         // If restricted, we might have lost auth or it's restricted
         console.warn('Cloud save failed, local save preserved.', error);
@@ -422,7 +421,7 @@ export default function App() {
         knockout8Matches, knockoutSemiMatches, knockoutFinalMatch, theme,
         lastSavedAtLocal: new Date().toLocaleTimeString('th-TH')
       };
-      await setDoc(doc(db, 'tournaments', 'default'), {
+      await setDoc(getTournamentRef(), {
         ...localData,
         updatedAt: serverTimestamp(),
       });
@@ -433,6 +432,54 @@ export default function App() {
       alert('เกิดข้อผิดพลาดในการบันทึก กรุณาตรวจสอบอินเทอร์เน็ต');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const exportToJson = () => {
+    const localData = {
+      activePage, appTitle, teamNamesInput, numGroups, matchDuration, startTime,
+      groupAssignments, groupSlotCounts, matches, boardViewMode, teamLogos,
+      fontSettings, standingsFont, boardDesign, knockout16Matches,
+      knockout8Matches, knockoutSemiMatches, knockoutFinalMatch, theme,
+      exportedAt: new Date().toISOString()
+    };
+    const blob = new Blob([JSON.stringify(localData, null, 2)], { type: 'application/json' });
+    saveAs(blob, `tournament-backup-${new Date().toLocaleDateString('th-TH')}.json`);
+  };
+
+  const importFromJson = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const data = JSON.parse(event.target?.result as string);
+          if (data.activePage) setActivePage(data.activePage as Page);
+          if (data.appTitle) setAppTitle(data.appTitle);
+          if (data.teamNamesInput !== undefined) setTeamNamesInput(data.teamNamesInput);
+          if (data.numGroups) setNumGroups(data.numGroups);
+          if (data.matchDuration) setMatchDuration(data.matchDuration);
+          if (data.startTime) setStartTime(data.startTime);
+          if (data.groupAssignments) setGroupAssignments(data.groupAssignments);
+          if (data.groupSlotCounts) setGroupSlotCounts(data.groupSlotCounts);
+          if (data.matches) setMatches(data.matches);
+          if (data.boardViewMode) setBoardViewMode(data.boardViewMode);
+          if (data.teamLogos) setTeamLogos(data.teamLogos);
+          if (data.fontSettings) setFontSettings(data.fontSettings);
+          if (data.standingsFont) setStandingsFont(data.standingsFont);
+          if (data.boardDesign) setBoardDesign(data.boardDesign);
+          if (data.knockout16Matches) setKnockout16Matches(data.knockout16Matches);
+          if (data.knockout8Matches) setKnockout8Matches(data.knockout8Matches);
+          if (data.knockoutSemiMatches) setKnockoutSemiMatches(data.knockoutSemiMatches);
+          if (data.knockoutFinalMatch) setKnockoutFinalMatch(data.knockoutFinalMatch);
+          if (data.theme) setTheme(data.theme);
+          alert('นำเข้าข้อมูลสำเร็จแล้ว!');
+        } catch (err) {
+          console.error('Import failed:', err);
+          alert('ไฟล์ไม่ถูกต้อง กรุณาใช้ไฟล์สำรองที่ส่งออกจากโปรแกรมนี้เท่านั้น');
+        }
+      };
+      reader.readAsText(file);
     }
   };
 
@@ -562,16 +609,18 @@ export default function App() {
       return true;
     };
 
-    toPng(contentRef.current, { 
+    toJpeg(contentRef.current, { 
       cacheBust: true, 
       filter, 
       backgroundColor: '#020617',
+      pixelRatio: 2,
+      quality: 0.95,
       style: {
         padding: '24px'
       }
     })
       .then((dataUrl) => {
-        saveAs(dataUrl, `tournament-${activePage}-${Date.now()}.png`);
+        saveAs(dataUrl, `tournament-${activePage}-${Date.now()}.jpg`);
       })
       .catch((err) => {
         console.error('Image generation failed:', err);
@@ -1253,23 +1302,39 @@ export default function App() {
                         className="w-full bg-slate-900/50 p-3 rounded-lg border border-slate-800 text-white outline-none text-center"
                       />
                     </div>
-                    <div className="flex flex-col sm:flex-row gap-3">
+                    <div className="flex flex-col gap-3">
                       <button
                         onClick={generateTournament}
-                        className="flex-1 bg-primary text-slate-900 font-bold py-4 rounded-xl hover:bg-primary-light active:scale-95 transition-all uppercase shadow-lg shadow-primary/20"
+                        className="w-full bg-primary text-slate-900 font-bold py-4 rounded-xl hover:bg-primary-light active:scale-95 transition-all uppercase shadow-lg shadow-primary/20"
                       >
-                        จัดตารางแข่งและบันทึก →
+                        จัดตารางแข่งและแสดงผล →
                       </button>
-                      <button
-                        onClick={manualCloudSave}
-                        className="bg-white/5 border border-white/10 text-white px-4 py-4 rounded-xl hover:bg-white/10 active:scale-95 transition-all text-xs font-bold uppercase flex flex-col items-center justify-center min-w-[120px]"
-                      >
-                        <Calendar className="w-4 h-4 mb-1" />
-                        บันทึกคลาวด์
-                      </button>
+                      
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <button
+                          onClick={manualCloudSave}
+                          className="bg-white/5 border border-white/10 text-white px-2 py-3 rounded-xl hover:bg-white/10 active:scale-95 transition-all text-[10px] font-bold uppercase flex flex-col items-center justify-center min-h-[64px]"
+                        >
+                          <Calendar className="w-4 h-4 mb-1 text-primary" />
+                          บันทึกคลาวด์
+                        </button>
+                        <button
+                          onClick={exportToJson}
+                          className="bg-white/5 border border-white/10 text-white px-2 py-3 rounded-xl hover:bg-white/10 active:scale-95 transition-all text-[10px] font-bold uppercase flex flex-col items-center justify-center min-h-[64px]"
+                        >
+                          <ClipboardList className="w-4 h-4 mb-1 text-emerald-500" />
+                          สำรองไฟล์
+                        </button>
+                        <label className="bg-white/5 border border-white/10 text-white px-2 py-3 rounded-xl hover:bg-white/10 active:scale-95 transition-all text-[10px] font-bold uppercase flex flex-col items-center justify-center cursor-pointer min-h-[64px]">
+                          <Plus className="w-4 h-4 mb-1 text-blue-500" />
+                          นำเข้าไฟล์
+                          <input type="file" className="hidden" accept=".json" onChange={importFromJson} />
+                        </label>
+                      </div>
+
                       <button
                         onClick={resetTournament}
-                        className="bg-red-900/30 text-red-400 px-4 py-4 rounded-xl border border-red-500/20 hover:bg-red-900/50 active:scale-95 transition-all text-xs font-bold uppercase"
+                        className="w-full bg-red-900/10 text-red-500/50 px-4 py-2 rounded-xl border border-red-500/10 hover:bg-red-900/20 hover:text-red-500 transition-all text-[10px] font-bold uppercase"
                       >
                         เริ่มใหม่
                       </button>
