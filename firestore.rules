@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTournament(data) {
+      // Basic keys check
+      let hasRequired = data.keys().hasAll(['updatedAt']);
+      
+      // Type checks for critical fields if they exist
+      let validTitle = !data.keys().hasAny(['appTitle']) || (data.appTitle is string && data.appTitle.size() <= 1000);
+      let validGroups = !data.keys().hasAny(['numGroups']) || (data.numGroups is number && data.numGroups >= 1 && data.numGroups <= 32);
+      let validMatches = !data.keys().hasAny(['matches']) || (data.matches is list && data.matches.size() <= 1000);
+      
+      // Timestamp must be server-sync
+      let validTime = data.updatedAt == request.time;
+      
+      return hasRequired && validTitle && validGroups && validMatches && validTime;
+    }
+
+    match /tournaments/{tournamentId} {
+      // Allow read for everyone to see the public board
+      allow get: if true;
+      allow list: if false;
+
+      // Allow writes for any signed in user for now since we are using a shared 'default' ID.
+      // In a production app, we would use tournaments/$(request.auth.uid).
+      allow create: if isSignedIn() && isValidId(tournamentId) && isValidTournament(incoming());
+      
+      allow update: if isSignedIn() && 
+                    isValidId(tournamentId) && 
+                    isValidTournament(incoming()) && 
+                    incoming().updatedAt > existing().get('updatedAt', timestamp.value(0));
+      
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "entities": {
+    "Tournament": {
+      "title": "Tournament Data",
+      "description": "All data related to the football tournament",
+      "type": "object",
+      "properties": {
+        "appTitle": { "type": "string" },
+        "teamNamesInput": { "type": "string" },
+        "numGroups": { "type": "number" },
+        "matchDuration": { "type": "number" },
+        "startTime": { "type": "string" },
+        "groupAssignments": { "type": "object" },
+        "groupSlotCounts": { "type": "object" },
+        "matches": { "type": "array" },
+        "teamLogos": { "type": "object" },
+        "fontSettings": { "type": "object" },
+        "activePage": { "type": "string" },
+        "boardViewMode": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/tournaments/{tournamentId}": {
+      "schema": "Tournament",
+      "description": "Collection of tournament data. Using 'default' as ID for simplicity in this version."
+    }
+  }
+}

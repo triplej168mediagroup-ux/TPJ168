@@ -1,0 +1,140 @@
+@import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&family=Prompt:wght@300;400;600&family=Mitr:wght@300;400;500&family=Chakra+Petch:wght@300;400;600&family=Sarabun:wght@300;400;600&family=Itim&family=Mali:wght@300;400;600&family=Athiti:wght@300;400;600&family=Niramit:wght@300;400;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-kanit: "Kanit", sans-serif;
+  --font-prompt: "Prompt", sans-serif;
+  --font-mitr: "Mitr", sans-serif;
+  --font-chakra: "Chakra Petch", sans-serif;
+  --font-sarabun: "Sarabun", sans-serif;
+  --font-itim: "Itim", cursive;
+  --font-mali: "Mali", cursive;
+  --font-athiti: "Athiti", sans-serif;
+  --font-niramit: "Niramit", sans-serif;
+  
+  --color-primary: var(--theme-primary, #D4AF37);
+  --color-primary-light: var(--theme-primary-light, #F9E29C);
+  --color-primary-dark: var(--theme-primary-dark, #AA8A2E);
+}
+
+@layer base {
+  :root {
+    --app-header-font: "Kanit", sans-serif;
+    --app-body-font: "Kanit", sans-serif;
+    --app-standings-font: "Kanit", sans-serif;
+    --app-header-size: 2.25rem;
+    --app-body-size: 1rem;
+
+    /* Default Gold Theme */
+    --theme-primary: #D4AF37;
+    --theme-primary-light: #F9E29C;
+    --theme-primary-dark: #AA8A2E;
+  }
+
+  [data-theme='blue'] {
+    --theme-primary: #3b82f6;
+    --theme-primary-light: #93c5fd;
+    --theme-primary-dark: #1d4ed8;
+  }
+
+  [data-theme='emerald'] {
+    --theme-primary: #10b981;
+    --theme-primary-light: #6ee7b7;
+    --theme-primary-dark: #047857;
+  }
+
+  [data-theme='red'] {
+    --theme-primary: #ef4444;
+    --theme-primary-light: #fca5a5;
+    --theme-primary-dark: #b91c1c;
+  }
+
+  [data-theme='purple'] {
+    --theme-primary: #a855f7;
+    --theme-primary-light: #d8b4fe;
+    --theme-primary-dark: #7e22ce;
+  }
+
+  [data-theme='orange'] {
+    --theme-primary: #f97316;
+    --theme-primary-light: #fdba74;
+    --theme-primary-dark: #c2410c;
+  }
+
+  body {
+    @apply bg-black text-slate-50 min-h-screen;
+    font-family: var(--app-body-font);
+    font-size: var(--app-body-size);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--app-header-font);
+  }
+}
+
+@layer components {
+  .neon-text {
+    @apply text-primary;
+    text-shadow: 0 0 12px rgba(212, 175, 55, 0.4);
+  }
+
+  .glass-card {
+    @apply bg-slate-900/40 backdrop-blur-md border border-white/10;
+  }
+
+  .nav-btn {
+    @apply transition-all relative text-slate-400 hover:text-white;
+  }
+
+  .nav-btn.active {
+    @apply text-primary;
+  }
+
+  .nav-btn.active::after {
+    content: '';
+    @apply absolute -bottom-0.5 left-0 w-full h-0.5 bg-primary;
+  }
+
+  .group-slot {
+    @apply cursor-pointer border border-dashed border-white/5 min-h-[40px] transition-all hover:bg-white/5;
+  }
+
+  .team-pill {
+    @apply cursor-pointer transition-all border border-white/5 bg-white/5 hover:border-primary/50;
+  }
+
+  .team-pill.selected {
+    @apply bg-primary text-black border-primary;
+  }
+
+  .group-title-hero {
+    background: linear-gradient(90deg, #1a1a1a 0%, #000000 100%);
+    border-bottom: 2px solid #D4AF37;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background-color: white;
+    color: black;
+  }
+  .print-section {
+    page-break-after: always;
+    margin-bottom: 50px;
+  }
+  .card-print {
+    border: 2px solid #000 !important;
+    color: black !important;
+    background: white !important;
+  }
+  .neon-text {
+    color: black !important;
+    text-shadow: none !important;
+  }
+  .glass-card {
+    border: 1px solid #000 !important;
+  }
+}
